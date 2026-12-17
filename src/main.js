@@ -1023,7 +1023,8 @@ const views=[
  ['操場 · 跑道與球場',-2,7.2,0,-Math.PI/2,62],
  ['南側直道 · 朝西',36,25,Math.PI/2,-.14,5.8],
  ['東彎 · 俯看分道',12,-8,-2.32,-.86,28],
- ['西彎 · 俯看分道',-14,-8,2.32,-.86,28]]
+ ['西彎 · 俯看分道',-14,-8,2.32,-.86,28],
+ ['校園全景 · 中庭草地',-14,19,0,.10]]
 const picker=document.querySelector('select')
 // Preserve the saved numeric view IDs while putting the new route first.
 for(const i of [...views.keys()].sort((a,b)=>Number(b>=32)-Number(a>=32)))picker.add(new Option(views[i][0],i))
