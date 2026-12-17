@@ -1046,8 +1046,6 @@ for(let row=0;row<7;row++){
  }
 }
 const views=[
- ['室內示意 · 閱覽活動室',0,104,0,.04],
- ['室內示意 · 禮堂舞台與座席',34,105,0,.04],
  ['操場朝北 · 信義樓',11,-6,0,.27],
  ['操場朝西 · 雁翔樓',-18,6,Math.PI/2,.16],
  ['操場朝東 · 仁愛樓',4,6,-Math.PI/2,.12],
@@ -1088,7 +1086,9 @@ const views=[
  ['南側直道 · 朝西',36,25,Math.PI/2,-.14,5.8],
  ['東彎 · 俯看分道',12,-8,-2.32,-.86,28],
  ['西彎 · 俯看分道',-14,-8,2.32,-.86,28],
- ['校園全景 · 中庭草地',-14,19,0,.10]]
+ ['校園全景 · 中庭草地',-14,19,0,.10],
+ ['室內示意 · 閱覽活動室',0,104,0,.04],
+ ['室內示意 · 禮堂舞台與座席',34,105,0,.04]]
 const picker=document.querySelector('select')
 // Preserve the saved numeric view IDs while putting the new route first.
 for(const i of [...views.keys()].sort((a,b)=>Number(b>=32)-Number(a>=32)))picker.add(new Option(views[i][0],i))
@@ -1139,7 +1139,7 @@ el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY
 el.onlostpointercapture=()=>drag=null
 el.onpointermove=e=>{if(drag&&!topView){
  yaw-=(e.clientX-drag[0])*.005;pitch=T.MathUtils.clamp(pitch-(e.clientY-drag[1])*.005,-1.3,1.3);drag=[e.clientX,e.clientY]}}
-function free(u,v){return Math.abs(u)<98&&v>-79&&v<120&&!walls.some(([i,j,w,d,diag])=>diag?Math.abs((u-i+v-j)*L)<w&&Math.abs((v-j-u+i)*L)<d:Math.abs(u-i)<w&&Math.abs(v-j)<d)}
+function free(u,v){const insideCampus=Math.abs(u)<98&&v>-79&&v<81,insideInteriors=u>-13&&u<49&&v>88&&v<112;return (insideCampus||insideInteriors)&&!walls.some(([i,j,w,d,diag])=>diag?Math.abs((u-i+v-j)*L)<w&&Math.abs((v-j-u+i)*L)<d:Math.abs(u-i)<w&&Math.abs(v-j)<d)}
 let last=performance.now(),previousFrame
 function frame(now){
  const dt=Math.min(.075,(now-last)/1000);last=now
