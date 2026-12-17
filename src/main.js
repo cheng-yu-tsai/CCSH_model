@@ -1088,7 +1088,7 @@ const views=[
  ['西彎 · 俯看分道',-14,-8,2.32,-.86,28],
  ['校園全景 · 中庭草地',-14,19,0,.10],
  ['室內示意 · 閱覽活動室',0,104,0,.04],
- ['室內示意 · 禮堂舞台與座席',34,105,0,.04]]
+ ['室內示意 · 禮堂舞台與座席',34,108.5,0,.04]]
 const picker=document.querySelector('select')
 // Preserve the saved numeric view IDs while putting the new route first.
 for(const i of [...views.keys()].sort((a,b)=>Number(b>=32)-Number(a>=32)))picker.add(new Option(views[i][0],i))
