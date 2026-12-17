@@ -1,6 +1,6 @@
-# 家齊高中校園漫遊 v0.21
+# 家齊高中校園漫遊 v0.22
 
-[開啟線上校園](https://timcsy.github.io/CCSH_model/)　·　[部署紀錄](https://github.com/timcsy/CCSH_model/actions/workflows/pages.yml)
+[開啟線上校園](https://cheng-yu-tsai.github.io/CCSH_model/)　·　[部署紀錄](https://github.com/cheng-yu-tsai/CCSH_model/actions/workflows/pages.yml)　·　[GitHub 專案](https://github.com/cheng-yu-tsai/CCSH_model)
 
 ## 建模工作區
 
@@ -15,7 +15,7 @@
 | `index.html` | 離線與線上共用的入口 |
 | `data/campus.json` | 衛星底圖尺寸、比例與原點 |
 | `data/buildings/roofs.json` | 十組建築名稱、屋頂邊界與樓層 |
-| `src/main.js` | 校園場景、建築、操場與漫遊控制 |
+| `src/main.js` | 校園場景、建築、室內示意、操場與漫遊控制 |
 | `src/finishes.js` | 材質與日照 |
 | `scripts/` | Pages 打包、截圖、鳥瞰與衛星比對工具 |
 | `tests/` | 漫遊碰撞、廣場階梯及跑道測試 |
@@ -35,7 +35,7 @@
 ## 依據與限制
 - [校方 115 學年度公告](https://www.ccsh.tn.edu.tw/01_news_view.aspx?news=20260722113525248&page=6) 的配置圖已存為 references/maps/map.pdf。用於樓名、樓層和相對方位。樓層並排示意，不按圖直接量距。
 - [Esri World Imagery 參考範圍](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=13380524,2629657,13380864,2629937&bboxSR=3857&imageSR=3857&size=850,700&format=jpg&f=image) 北向上，以 850 × 700 畫面手動讀取屋頂邊界，當地地面每像素約 0.368 公尺。影像日期未知，屋頂偏移、陰影及遮蔽會影響估算。健康路以南完全排除。模型未嵌入底圖。
-- 目前僅室外和穿堂。層高暫設 3.7 公尺，外牆、招牌、入口形式、樹木、球場線、屋頂板件和穿堂淨寬均待核對。東側附屬設施與連廊未完成。小地圖為示意。
+- 室內示意空間已加入閱覽活動室與禮堂，從視角選單進入。現有照片能支持書架、桌椅、白板，以及舞台／講臺等元素；房間在校內的位置、樓層、尺寸、座位數與動線尚未核實。模型將兩個室內場景放在校園地圖範圍外供漫遊，不代表實際所在建築。層高暫設 3.7 公尺，外牆、招牌、入口形式、樹木、球場線、屋頂板件和穿堂淨寬均待核對。東側附屬設施與連廊未完成。小地圖為示意。
 
 ## 補拍順序（全數待拍）
 見 references/maps/補拍位置.svg，箭頭代表拍攝方向。手機橫向 1×，保留原檔，避開人臉與車牌，僅在可進入處拍攝。
@@ -151,3 +151,5 @@ node scripts/audit.cjs 由 src/main.js 重新產生修正後俯視，node script
 
 ## v0.21 校園全景對照視角
 查看[家齊高中點點滴滴 2.0 公開相片](https://www.facebook.com/photo.php?fbid=122281207520023113&set=a.122108893802023113)及其相片頁。全景可見中庭草地、藍色籃球架、樹列和環繞場地的教室外廊；另有書架、白板、活動桌椅及禮堂舞台的室內照。新增「校園全景 · 中庭草地」視角，方便比對現有校舍與場地。照片未作貼圖；拍攝位置、室內空間所在樓層及尺寸均未知，因此沒有用單張照片推定新建築量體或室內平面。
+## v0.22 閱覽活動室與禮堂室內示意
+新增可從視角選單進入的閱覽活動室與禮堂。閱覽活動室依公開照片出現的書架、白板、桌椅及活動座椅做概念配置；禮堂依照片可見的舞台與講臺元素建模，補上螢幕、幕布和座席方便室內漫遊。現有影像不足以確認其建築位置、樓層、尺度、座位數與座席排列，因此兩個房間位於地圖範圍外的獨立示意區，不能視為實測平面圖。README 的 Pages、Actions 與專案連結已改為 `cheng-yu-tsai/CCSH_model`。

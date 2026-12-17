@@ -983,7 +983,71 @@ for(let i=-56;i<58;i+=4){
 box(0,-.025,-71,162,.045,18,0x636362)
 box(0,.002,-71,162,.009,.1,0xe4c78b)
 box(-48,1,-59,65,2,.35,0xaaa69d);block(-48,-59,65,.35)
+// Interior study scenes are kept in a clearly separate, off-map area because
+// the reference photos do not identify their exact building or floor.
+function interiorShell(cx,cz,w,d,roomName){
+ const h=5.2,t=.32
+ box(cx,-.08,cz,w,.16,d,0xb4ad9e)
+ box(cx,h,cz,w,.18,d,0xe8e3d7)
+ // Side walls and the far wall.
+ for(const sx of [-1,1]){box(cx+sx*(w/2-t/2),h/2,cz,t,h,d,0xe6e1d5);block(cx+sx*w/2,cz,t,d)}
+ box(cx,h/2,cz-d/2+t/2,w,h,t,0xe6e1d5);block(cx,cz-d/2+t/2,w,t)
+ // Entry opening in the near wall.
+ const door=1.8,seg=(w-door)/2
+ for(const sx of [-1,1]){const bx=cx+sx*(door/2+seg/2);box(bx,h/2,cz+d/2-t/2,seg,h,t,0xe6e1d5);block(bx,cz+d/2-t/2,seg,t)}
+ box(cx-door/2+.08,2.4,cz+d/2-t/2,.12,4.8,.12,0xb89b72)
+ box(cx+door/2-.08,2.4,cz+d/2-t/2,.12,4.8,.12,0xb89b72)
+ label(roomName,cx,4.25,cz-d/2+t+.025,Math.min(6,w*.45))
+ // Even ceiling lights help read the room depth.
+ for(const lx of [-w*.28,w*.28])for(const lz of [-d*.24,d*.24])box(cx+lx,h-.14,cz+lz,1.5,.08,.38,0xfff0bf)
+}
+// Photo-inspired library activity/read room: shelves, whiteboard, tables and chairs.
+const libX=0,libZ=100,libW=22,libD=16
+interiorShell(libX,libZ,libW,libD,'閱覽活動室｜位置與尺度推估')
+box(libX,3.65,libZ-libD/2+.42,8.2,1.25,.12,0xf6f4ec)
+box(libX,3.03,libZ-libD/2+.34,1.2,.1,.08,0x73969a)
+// Bookcase banks along the right wall.
+for(const sz of [-4,-1.4,1.2,3.8]){
+ const sx=libW/2-1.25
+ box(libX+sx,1.45,libZ+sz,2.1,2.85,.42,0x92724f)
+ for(let shelf=0;shelf<4;shelf++){
+  const yy=.55+shelf*.62
+  box(libX+sx,yy,libZ+sz,2.05,.07,.46,0xd0b184)
+  for(let b=0;b<7;b++)box(libX+sx-0.86+b*.28,yy+.27,libZ+sz,.2,.43,.3,[0x778b74,0xb46950,0x547782,0xc29c54][(b+shelf)%4])
+ }
+}
+for(const tz of [-3.5,.6,4.7]){
+ const tx=libX-2.4
+ box(tx,.78,libZ+tz,4.2,.14,1.45,0xc9b68f)
+ for(const sx of [-1.8,1.8])for(const sz of [-.55,.55])box(tx+sx,.37,libZ+tz+sz,.12,.74,.12,0x6d6659)
+ for(const sx of [-1.35,1.35])for(const sz of [-1.12,1.12]){
+  box(tx+sx,.48,libZ+tz+sz,.68,.1,.68,0x607e79)
+  box(tx+sx,.92,libZ+tz+sz+.27,.68,.78,.1,0x607e79)
+ }
+}
+// Auditorium study scene with a low stage, screen, lectern and tiered seating.
+const hallX=34,hallZ=100,hallW=28,hallD=20
+interiorShell(hallX,hallZ,hallW,hallD,'禮堂｜舞台與座席配置推估')
+const stageZ=hallZ-hallD/2+2.05
+box(hallX,.28,stageZ,hallW-2.8,.56,2.8,0x80624f)
+box(hallX,2.8,hallZ-hallD/2+.24,11,4.2,.16,0x27343b)
+box(hallX,2.8,hallZ-hallD/2+.14,9.6,3.3,.08,0xe8e5dc)
+for(const sx of [-1,1])box(hallX+sx*5.7,2.75,stageZ,.34,4.6,2.1,0x914c4b)
+box(hallX+4.2,1.15,stageZ+.75,.72,1.7,.55,0x8d704d)
+box(hallX+4.2,2.04,stageZ+.75,1.15,.12,.72,0x624b38)
+for(let row=0;row<7;row++){
+ const zc=hallZ-hallD/2+6.1+row*1.65,y=.28+row*.12
+ box(hallX,y-.12,zc,24,.24,1.34,0x938b7f)
+ for(let col=0;col<12;col++){
+  const side=col<6?-1:1,idx=col%6,xs=side*(2.0+idx*1.55)
+  box(hallX+xs,y+.28,zc+.18,.78,.16,.78,0x6b5360)
+  box(hallX+xs,y+.72,zc+.52,.78,.82,.16,0x704f58)
+  for(const lx of [-.32,.32])box(hallX+xs+lx,y+.38,zc+.18,.07,.42,.07,0x51434a)
+ }
+}
 const views=[
+ ['室內示意 · 閱覽活動室',0,104,0,.04],
+ ['室內示意 · 禮堂舞台與座席',34,105,0,.04],
  ['操場朝北 · 信義樓',11,-6,0,.27],
  ['操場朝西 · 雁翔樓',-18,6,Math.PI/2,.16],
  ['操場朝東 · 仁愛樓',4,6,-Math.PI/2,.12],
@@ -1075,7 +1139,7 @@ el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY
 el.onlostpointercapture=()=>drag=null
 el.onpointermove=e=>{if(drag&&!topView){
  yaw-=(e.clientX-drag[0])*.005;pitch=T.MathUtils.clamp(pitch-(e.clientY-drag[1])*.005,-1.3,1.3);drag=[e.clientX,e.clientY]}}
-function free(u,v){return Math.abs(u)<98&&v>-79&&v<81&&!walls.some(([i,j,w,d,diag])=>diag?Math.abs((u-i+v-j)*L)<w&&Math.abs((v-j-u+i)*L)<d:Math.abs(u-i)<w&&Math.abs(v-j)<d)}
+function free(u,v){return Math.abs(u)<98&&v>-79&&v<120&&!walls.some(([i,j,w,d,diag])=>diag?Math.abs((u-i+v-j)*L)<w&&Math.abs((v-j-u+i)*L)<d:Math.abs(u-i)<w&&Math.abs(v-j)<d)}
 let last=performance.now(),previousFrame
 function frame(now){
  const dt=Math.min(.075,(now-last)/1000);last=now
