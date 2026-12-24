@@ -31,6 +31,7 @@ import {buildGalleries} from './routes/galleries.js'
 import {buildFrontage} from './buildings/zhongxiao/frontage.js'
 import {buildCourt} from './environment/court.js'
 import {buildLibrary} from './buildings/north/library.js'
+import {buildInteriors} from './buildings/interiors.js'
 import {buildLandscape} from './environment/landscape.js'
 import {buildViews} from './controls/viewpoints.js'
 import {buildPassages} from './routes/passages.js'
@@ -56,6 +57,7 @@ const routeHint=document.querySelector('#routeHint')
 const {views}=buildViews({gate,wings,westShift})
 const {hitsHall}=buildPassages({upperSteps,batches,cube,finish,scene,box,block,grade,foliage})
 const {tourStart}=buildViewList({views,westShift})
+const {interiors}=buildInteriors({scene,box,roofs,X,Z,views})
 const picker=document.querySelector('select')
 // Preserve the saved numeric view IDs while putting the new route first.
 for(const i of [...views.keys()].slice(tourStart).concat([109,110,111,107,108,100,101,102,103,104,105,106,95,96,97,98,99,85,86,87,88,89,90,91,92,93,94,81,82,83,84,78,79,80,74,75,76,77,72,73,66,67,68,44,52,53,54,55,...views.keys()]).filter((v,i,a)=>a.indexOf(v)===i))picker.add(new Option(views[i][0],i))
@@ -64,6 +66,7 @@ picker.onchange=()=>{
  deck=level?-level:upper?Math.round((h-1.65)/3.7):0
  active=null
  lookout=upper?0:h||0
+ jumpHeight=0;jumpVelocity=0
  x=level?coreX+a:a;z=level?coreZ+b:b;yaw=c;pitch=d
  if(topView)toggle()
  input.home()
@@ -75,7 +78,7 @@ applyWestGrade(batches,scene)
 const campusScene=buildCampusScene(scene,batches,finish,westShift,r,roofs,X,Z)
 const drawCampus=campusScene.draw
 const mode=document.querySelector('#mode'),map=document.querySelector('#map').getContext('2d')
-let lookout=0,x=gate,z=77,yaw=0,pitch=.27,topView=false,keys={}
+let lookout=0,x=gate,z=77,yaw=0,pitch=.27,topView=false,keys={},jumpHeight=0,jumpVelocity=0
 const overhead=new T.OrthographicCamera(-1,1,1,-1,.1,500)
 const labels=document.querySelector('#names')
 const tags=[...roofs.map(([name,l,t,b,e,n])=>[name,X((l+b)/2),n*3.7,Z((t+e)/2)]),['機踏車停車棚',74,8,7],['圖書館入口',30,1,-17]].map(([name,u,h,v])=>{
@@ -87,14 +90,23 @@ labels.onclick=()=>{const off=document.body.classList.toggle('noNames');labels.t
 const angle=document.querySelector('#angle')
 let tilted=false
 angle.onclick=()=>{tilted=!tilted;angle.textContent=tilted?'切換正俯視':'切換斜視'}
-function toggle(){topView=!topView;input.switchMode();document.body.classList.toggle('air',topView);mode.textContent=topView?'回到步行':'鳥瞰'}
+function toggle(){topView=!topView;jumpHeight=0;jumpVelocity=0;input.switchMode();document.body.classList.toggle('air',topView);mode.textContent=topView?'回到步行':'鳥瞰'}
 mode.onclick=toggle
 document.querySelectorAll('footer button:not(#mode)').forEach((b,i)=>b.onclick=()=>{
- deck=0;active=null;lookout=0;[x,z,yaw,pitch]=[[gate,77,0,.27],[-2,26,0,.04],[0,-15,0,.25],[36,4,-Math.PI/2,.23]][i]
+ deck=0;active=null;lookout=0;jumpHeight=0;jumpVelocity=0;[x,z,yaw,pitch]=[[gate,77,0,.27],[-2,26,0,.04],[0,-15,0,.25],[36,4,-Math.PI/2,.23]][i]
  if(topView)toggle()
  input.home()
 })
-onkeydown=e=>{if(e.target===picker)return;keys[e.code]=true;if(e.code==='KeyM'&&!e.repeat)toggle()}
+onkeydown=e=>{
+ if(e.target===picker)return
+ if(e.code==='Space'){
+  if(e.target?.closest?.('button,select,input,textarea'))return
+  e.preventDefault()
+  if(!e.repeat&&!topView&&!lookout&&jumpHeight===0&&jumpVelocity===0)jumpVelocity=7.4
+ }
+ keys[e.code]=true
+ if(e.code==='KeyM'&&!e.repeat)toggle()
+}
 onkeyup=e=>keys[e.code]=false
 onblur=()=>{keys={}}
 const input=controls(r.domElement,()=>({active:topView,tilted}),(dx,dy)=>{
@@ -106,7 +118,7 @@ const input=controls(r.domElement,()=>({active:topView,tilted}),(dx,dy)=>{
  return cam.zoom
 })
 const nav=input.view
-const walker=navigation({shutter,westShift,hitsHall,wings,lowGallery,walls,elevation})
+const walker=navigation({shutter,westShift,hitsHall,wings,lowGallery,walls,elevation,interiors})
 function free(u,v){return walker.resolve(deck,active,x,z,u,v)!==null}
 function move(u,v){
  const next=walker.resolve(deck,active,x,z,u,v)
@@ -123,14 +135,19 @@ function frame(now){
  const speed=dt*(keys.ShiftLeft||keys.ShiftRight?10:4.8)/Math.max(1,Math.hypot(f,s))
  const dx=speed*(s*Math.cos(yaw)-f*Math.sin(yaw)),dz=speed*(-f*Math.cos(yaw)-s*Math.sin(yaw))
  shutter.update(deck,x,z,topView||lookout)
- const state=[shutter.closed,deck,active,x,z,yaw,pitch,lookout,topView,tilted,nav.x,nav.z,nav.zoom,cam.zoom,innerWidth,innerHeight].join(',')
+ const state=[shutter.closed,deck,active,x,z,yaw,pitch,lookout,topView,tilted,nav.x,nav.z,nav.zoom,cam.zoom,innerWidth,innerHeight,jumpHeight,jumpVelocity].join(',')
  if((topView||(!f&&!s))&&state===previousFrame){requestAnimationFrame(frame);return}
  previousFrame=state
  if(!topView){const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.075))
  for(let i=0;i<steps;i++){move(x+dx/steps,z);move(x,z+dz/steps)}
  if(f||s)lookout=0
+ if(jumpVelocity!==0||jumpHeight!==0){
+  jumpVelocity-=20*dt
+  jumpHeight+=jumpVelocity*dt
+  if(jumpHeight<=0){jumpHeight=0;jumpVelocity=0}
+ }
  const lean=lookout?0:railLean(deck,x,z,yaw,pitch)
- cam.position.set(x-(lookout?0:galleryLean(deck,x,z,yaw,pitch)),lookout||1.65+walkHeight(),z-lean)
+ cam.position.set(x-(lookout?0:galleryLean(deck,x,z,yaw,pitch)),lookout||1.65+walkHeight()+jumpHeight,z-lean)
  cam.rotation.set(pitch,yaw,0,'YXZ')
  }
  else{

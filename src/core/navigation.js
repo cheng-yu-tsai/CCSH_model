@@ -9,11 +9,15 @@ import {garageFree} from '../buildings/parking/garage.js'
 import {eastFree,eastRise} from '../routes/east-route.js'
 import {galleryFree} from '../buildings/zhongxiao/gallery.js'
 
-export function navigation({shutter,westShift,hitsHall,wings,lowGallery,walls,elevation}){
+export function navigation({shutter,westShift,hitsHall,wings,lowGallery,walls,elevation,interiors=[]}){
  const L=Math.SQRT1_2
+ function insideRoom(deck,x,z){
+  return interiors.some(room=>room.deck===deck&&Math.abs(x-room.x)<room.halfWidth&&Math.abs(z-room.z)<room.halfDepth)
+ }
  // A blocked move returns null. Never treat a transition to floor zero
  // as blocking, except in westMove where zero is the legacy wall code.
  function resolve(deck,active,x,z,u,v){
+  if(active===null&&insideRoom(deck,u,v))return {deck,active:null}
   if(shutter?.blocks(deck,x,z,u,v))return null
   const a=u-coreX,d=coreZ-v
   const pass=deck===0?trackRampMove(x,z,u,v):null
