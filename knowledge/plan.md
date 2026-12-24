@@ -2,7 +2,7 @@
 
 ## 本輪完成
 
-- [x] 從 `timcsy/CCSH_model` 同步上游更新，保留 fork 專有提交，並設定 `upstream` remote。
+- [x] 從 `timcsy/CCSH_model` 同步 `main` 與額外的 `codex/west-landing-370` 工作分支（30 個提交），保留 fork 專有提交，並設定 `upstream` remote。
 - [x] 加入電腦版空白鍵跳躍。
 - [x] 將閱覽活動室定位在教資館一樓，將禮堂定位在四維樓二樓；兩處尺寸仍標示為估算。
 - [x] 同步新版操場模型，移除截圖所示的跑道旁矮方塊。
