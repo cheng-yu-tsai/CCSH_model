@@ -269,6 +269,7 @@ export function buildLandscape({box,batches,finish,block,grade,scene,light}){
  for(let i=0;i<4*12*5;i++)rand()
  // Three parking levels in the 114 handbook. The two bays follow the 115 schematic.
  const parking=[[-4.35,8.7],[12.6,15.8]]
+ const parkingRail=0x544b67,parapet=0xb5b8af
  for(const [z,d] of parking){
   block(74,z,7,d)
   if(z>0)for(let j=0;j<3;j++)box(77,8.16,z+(j-1)*5.6,6.2,.16,5.43,0xe2e5d6)
@@ -278,11 +279,30 @@ export function buildLandscape({box,batches,finish,block,grade,scene,light}){
    if(j===3)continue
    for(const x of [70.6,77.4]){
     for(let i=-2;i<=2;i++)box(x,y+1.4,z+i*(d-.26)/4,.22,2.65,.22,0x586a68)
-    for(let i=0;i<5;i++)box(x,y+.4+i*.19,z,.09,.06,d,0xb9c3bd)
+    for(let i=0;i<5;i++)box(x,y+.4+i*.19,z,.075,.06,d,parkingRail)
+    for(let v=z-d/2+.32;v<z+d/2-.2;v+=.42)box(x,y+.78,v,.052,.76,.052,parkingRail)
    }
-   for(const side of [-1,1])box(74,y+.68,z+side*d/2,7,.94,.16,0xb5b8af)
+   for(const side of [-1,1]){
+    const edge=z+side*d/2
+    box(74,y+.33,edge,7,.22,.16,parapet)
+    box(74,y+1.16,edge,7,.07,.07,parkingRail)
+    for(let x=70.7;x<=77.31;x+=.34)box(x,y+.75,edge,.052,.72,.052,parkingRail)
+   }
   }
  }
+ // User-provided Google Earth photo shows the name painted on the
+ // south-facing beam at the outer edge of the southern parking bay.
+ // The lettering is illustrative; no pixels are copied into the model.
+ const stationSign=document.createElement('canvas')
+ stationSign.width=1024;stationSign.height=160
+ const signInk=stationSign.getContext('2d')
+ signInk.fillStyle='#c8c7c0';signInk.fillRect(0,0,1024,160)
+ signInk.fillStyle='#30284b';signInk.textAlign='center';signInk.textBaseline='middle'
+ signInk.font='bold 76px sans-serif';signInk.fillText('家齊鐵馬驛站',512,82,960)
+ const signTexture=new T.CanvasTexture(stationSign);signTexture.colorSpace=T.SRGBColorSpace
+ const sign=new T.Mesh(new T.PlaneGeometry(5.15,.8),new T.MeshBasicMaterial({map:signTexture}))
+ const signZ=parking[1][0]+parking[1][1]/2+.12
+ sign.position.set(74,2.55,signZ);scene.add(sign)
  for(let i=-51;i<50;i+=9){if(i< -11&&i%3===0&&Math.abs(i+24)>5&&Math.abs(i-39)>5&&Math.abs(i-9)>5)tree(73,i);if(Math.abs(i-5)>6&&i<35)tree(yongfu.kerb+.75,i)}
  streetWalk(box,block)
  for(let i=-60;i<60;i+=10)if(Math.abs(i)>15&&i!==-60)tree(i,i<=-50?55.1:55)
