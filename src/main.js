@@ -37,6 +37,7 @@ import {buildViews} from './controls/viewpoints.js'
 import {buildPassages} from './routes/passages.js'
 import {buildViewList} from './controls/tour-views.js'
 import {buildFinalize} from './core/finalize.js'
+import {createEarlyBreakfast} from './game/early-breakfast.js'
 
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(55,1,.06,600),r=new T.WebGLRenderer({antialias:true})
 document.body.append(r.domElement)
@@ -52,7 +53,7 @@ const {gate,deckBox,front,upperSteps}=buildFrontage({box,block,X,scene,Z,light,s
 const {apron,goals,elevation,fieldX,fieldZ,straightWest,radius,trackBand,straightEast,stadium,courtCenters,fieldW,sideHalf,shortGap,pz,courtHalf,terrace,grade,drop,fieldD,track,laneCount,laneWidth,outerMargin,sx0,sx1,tangent,px}=buildCourt({deckBox,scene,front,light,box,white,block,plazaHeight:(x,z)=>plazaHeight(x,z),metal,stone})
 const {plazaHeight,apronBeds,L}=buildLibrary({finish,cube,box,walls,glass,white,metal,cream,scene,stone,light,terrace,block,slopingRun,rampStart,rampEnd})
 const {parking,foliage,crown,branch}=buildLandscape({box,batches,finish,block,grade,scene,light})
-let deck=0,active=null
+let deck=0,active=null,game
 const routeHint=document.querySelector('#routeHint')
 const {views}=buildViews({gate,wings,westShift})
 const {hitsHall}=buildPassages({westShift,upperSteps,batches,cube,finish,scene,box,block,grade,foliage})
@@ -62,6 +63,7 @@ const picker=document.querySelector('select')
 // Preserve the saved numeric view IDs while putting the new route first.
 for(const i of [...views.keys()].slice(tourStart).concat([109,110,111,107,108,100,101,102,103,104,105,106,95,96,97,98,99,85,86,87,88,89,90,91,92,93,94,81,82,83,84,78,79,80,74,75,76,77,72,73,66,67,68,44,52,53,54,55,...views.keys()]).filter((v,i,a)=>a.indexOf(v)===i))picker.add(new Option(views[i][0],i))
 function visitView(view){
+ game?.exit()
  const [,a,b,c,d,h,level=0,upper=false]=view
  deck=level?-level:upper?Math.round((h-1.65)/3.7):0
  active=null
@@ -79,6 +81,7 @@ applyWestGrade(batches,scene)
 const campusScene=buildCampusScene(scene,batches,finish,westShift,r,roofs,X,Z)
 const drawCampus=campusScene.draw
 const mode=document.querySelector('#mode'),map=document.querySelector('#map').getContext('2d')
+const startBreakfast=document.querySelector('#startBreakfast')
 let lookout=0,x=gate,z=77,yaw=0,pitch=.27,topView=false,keys={},jumpHeight=0,jumpVelocity=0
 const overhead=new T.OrthographicCamera(-1,1,1,-1,.1,500)
 const labels=document.querySelector('#names')
@@ -91,9 +94,13 @@ labels.onclick=()=>{const off=document.body.classList.toggle('noNames');labels.t
 const angle=document.querySelector('#angle')
 let tilted=false
 angle.onclick=()=>{tilted=!tilted;angle.textContent=tilted?'切換正俯視':'切換斜視'}
-function toggle(){topView=!topView;jumpHeight=0;jumpVelocity=0;input.switchMode();document.body.classList.toggle('air',topView);mode.textContent=topView?'回到步行':'鳥瞰'}
-mode.onclick=toggle
+function toggle(keepGame=false){
+ if(!keepGame)game?.exit()
+ topView=!topView;jumpHeight=0;jumpVelocity=0;input.switchMode();document.body.classList.toggle('air',topView);mode.textContent=topView?'回到步行':'鳥瞰'
+}
+mode.onclick=()=>toggle()
 document.querySelectorAll('footer button:not(#mode)').forEach((b,i)=>b.onclick=()=>{
+ game?.exit()
  deck=0;active=null;lookout=0;jumpHeight=0;jumpVelocity=0;[x,z,yaw,pitch]=[[gate,77,0,.27],[-2,26,0,.04],[0,-15,0,.25],[36,4,-Math.PI/2,.23]][i]
  if(topView)toggle()
  input.home()
@@ -103,7 +110,7 @@ onkeydown=e=>{
  if(e.code==='Space'){
   if(e.target?.closest?.('button,select,input,textarea'))return
   e.preventDefault()
-  if(!e.repeat&&!topView&&!lookout&&jumpHeight===0&&jumpVelocity===0)jumpVelocity=7.4
+  if(!e.repeat&&!topView&&!lookout&&!(game?.active&&(game.finished||game.crouching))&&jumpHeight===0&&jumpVelocity===0)jumpVelocity=7.4
  }
  keys[e.code]=true
  if(e.code==='KeyM'&&!e.repeat)toggle()
@@ -120,6 +127,23 @@ const input=controls(r.domElement,()=>({active:topView,tilted}),(dx,dy)=>{
 })
 const nav=input.view
 const walker=navigation({shutter,westShift,hitsHall,wings,lowGallery,walls,elevation,interiors})
+game=createEarlyBreakfast({
+ scene,
+ getPlayer:()=>({x,z,yaw,deck,active,topView}),
+ teleport:({x:u,z:v,yaw:direction,pitch:tilt})=>{
+  deck=0;active=null;lookout=0;jumpHeight=0;jumpVelocity=0;keys={}
+  x=u;z=v;yaw=direction;pitch=tilt
+  if(topView)toggle(true)
+  input.home()
+ },
+ groundHeight:(u,v)=>walker.height(0,null,u,v),
+ canMove:(u,v,w,t)=>{
+  const next=walker.resolve(0,null,u,v,w,t)
+  return next!==null&&next.deck===0&&next.active===null
+ },
+ onExit:()=>{startBreakfast.hidden=false;keys={}}
+})
+startBreakfast.onclick=()=>{game.start();startBreakfast.hidden=true;startBreakfast.blur()}
 function free(u,v){return walker.resolve(deck,active,x,z,u,v)!==null}
 function move(u,v){
  const next=walker.resolve(deck,active,x,z,u,v)
@@ -132,12 +156,15 @@ function walkHeight(){return walker.height(deck,active,x,z)}
 let last=performance.now(),previousFrame
 function frame(now){
  const dt=Math.max(0,Math.min(.075,(now-last)/1000));last=now
- const f=nav.forward+Number(!!(keys.KeyW||keys.ArrowUp))-Number(!!(keys.KeyS||keys.ArrowDown)),s=nav.right+Number(!!(keys.KeyD||keys.ArrowRight))-Number(!!(keys.KeyA||keys.ArrowLeft))
- const speed=dt*(keys.ShiftLeft||keys.ShiftRight?10:4.8)/Math.max(1,Math.hypot(f,s))
+ const controlsLocked=game?.active&&game.finished
+ const f=controlsLocked?0:nav.forward+Number(!!(keys.KeyW||keys.ArrowUp))-Number(!!(keys.KeyS||keys.ArrowDown))
+ const s=controlsLocked?0:nav.right+Number(!!(keys.KeyD||keys.ArrowRight))-Number(!!(keys.KeyA||keys.ArrowLeft))
+ const sprint=keys.ShiftLeft||keys.ShiftRight||game?.sprinting
+ const speed=dt*(game?.active&&game.crouching?2.3:sprint?10:4.8)/Math.max(1,Math.hypot(f,s))
  const dx=speed*(s*Math.cos(yaw)-f*Math.sin(yaw)),dz=speed*(-f*Math.cos(yaw)-s*Math.sin(yaw))
  shutter.update(deck,x,z,topView||lookout)
- const state=[shutter.closed,deck,active,x,z,yaw,pitch,lookout,topView,tilted,nav.x,nav.z,nav.zoom,cam.zoom,innerWidth,innerHeight,jumpHeight,jumpVelocity].join(',')
- if((topView||(!f&&!s))&&state===previousFrame){requestAnimationFrame(frame);return}
+ const state=[shutter.closed,deck,active,x,z,yaw,pitch,lookout,topView,tilted,nav.x,nav.z,nav.zoom,cam.zoom,innerWidth,innerHeight,jumpHeight,jumpVelocity,game?.active,game?.crouching,game?.peeking].join(',')
+ if(!(game?.active&&!game.finished)&&(topView||(!f&&!s))&&state===previousFrame){requestAnimationFrame(frame);return}
  previousFrame=state
  if(!topView){const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.075))
  for(let i=0;i<steps;i++){move(x+dx/steps,z);move(x,z+dz/steps)}
@@ -148,8 +175,10 @@ function frame(now){
   if(jumpHeight<=0){jumpHeight=0;jumpVelocity=0}
  }
  const lean=lookout?0:railLean(deck,x,z,yaw,pitch)
- cam.position.set(x-(lookout?0:galleryLean(deck,x,z,yaw,pitch)),lookout||1.65+walkHeight()+jumpHeight,z-lean)
- cam.rotation.set(pitch,yaw,0,'YXZ')
+  const eye=game?.active&&game.crouching?1.05:1.65
+  const peek=game?.active?game.peeking*.32:0
+  cam.position.set(x-(lookout?0:galleryLean(deck,x,z,yaw,pitch))+peek*Math.cos(yaw),lookout||eye+walkHeight()+jumpHeight,z-lean-peek*Math.sin(yaw))
+  cam.rotation.set(pitch,yaw,peek*.25,'YXZ')
  }
  else{
   const unit=input.scale()
@@ -165,6 +194,7 @@ function frame(now){
    tag.style.top=(1-q.y)*50+'%'
   }
  }
+ game?.update(dt)
  map.setTransform(.9,0,0,.9,104,80);map.clearRect(-116,-90,232,180)
  map.fillStyle='#93b89d';for(const [,l,t,b,e] of roofs)map.fillRect(X(l),Z(t),(b-l)*scale,(e-t)*scale)
  for(const [l,t,b,e] of covers)map.fillRect(X(l),Z(t),(b-l)*scale,(e-t)*scale)
