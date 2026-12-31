@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {canSeeSideGatePlayer} from './side-gate-sight.js'
 
 // The black side gate is closed in the campus model. Breakfast is passed
 // across its fence from the walkable inner side; both exits follow modelled paths.
@@ -15,6 +16,10 @@ const INTERACT_DISTANCE=2.15
 const ESCAPE_DISTANCE=2.15
 const ESCAPE_GAP=7.5
 const CATCH_DISTANCE=1.2
+const PATROL_DELAY=1.5
+const PATROL_SPEED=.75
+const LOST_SIGHT_SECONDS=3
+const CHASE_CALM_DISTANCE=9
 const MORNING_START=7*3600+55*60
 const MORNING_END=8*3600
 const CLOCK_RATE=4 // Seventy-five real seconds from 07:55 to 08:00.
@@ -22,8 +27,8 @@ const clamp=(value,min,max)=>Math.max(min,Math.min(max,value))
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const isTerminal=phase=>['won','escaped','caught','late','pleaded'].includes(phase)
 const clockText=seconds=>{
- const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60)
- return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')
+ const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=Math.floor(seconds%60)
+ return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')
 }
 
 /**
@@ -36,6 +41,7 @@ export function createEarlyBreakfast({scene,getPlayer,teleport,groundHeight,canM
  const START={...DEFAULT_LAYOUT.start,...layout.start}
  const BREAKFAST={...DEFAULT_LAYOUT.breakfast,...layout.breakfast}
  const INSTRUCTOR={...DEFAULT_LAYOUT.instructor,...layout.instructor}
+ const PATROL_END={x:INSTRUCTOR.x,z:INSTRUCTOR.z+5.18}
  const ESCAPES=(layout.escapes?.length>=2?layout.escapes:DEFAULT_LAYOUT.escapes).slice(0,2).map((point,i)=>({
   ...DEFAULT_LAYOUT.escapes[i],...point
  }))
@@ -84,7 +90,7 @@ export function createEarlyBreakfast({scene,getPlayer,teleport,groundHeight,canM
  mesh(food,box,red,.4,.65,0,.22,.35,.22)
  mesh(food,box,cream,.4,.84,0,.12,.035,.12)
  const foodRing=mesh(food,ring,basic(0xffd866),0,.04,0,1.08,1.08,1.08);foodRing.rotation.x=-Math.PI/2
- const foodSign=sign('側門早餐','#ad6a20');foodSign.position.y=2.05;food.add(foodSign)
+ const foodSign=sign('側門早餐','#ad6a20');foodSign.scale.set(2.15,.54,1);foodSign.position.y=2.05;food.add(foodSign)
 
  const safe=ESCAPES.map(point=>{
   const group=new T.Group();root.add(group)
@@ -155,7 +161,7 @@ export function createEarlyBreakfast({scene,getPlayer,teleport,groundHeight,canM
  document.head.append(style)
  const hud=document.createElement('section');hud.id='breakfast-game';hud.hidden=true
  hud.setAttribute('aria-label','側門早餐遊戲')
- hud.innerHTML=`<div class="breakfast-top"><span class="breakfast-kicker"><span data-clock>07:55</span>　側門任務</span><div class="breakfast-controls"><button type="button" data-restart>重新開始</button><button type="button" data-exit>退出</button></div></div>
+ hud.innerHTML=`<div class="breakfast-top"><span class="breakfast-kicker"><span data-clock>07:55:00</span>　側門任務</span><div class="breakfast-controls"><button type="button" data-restart>重新開始</button><button type="button" data-exit>退出</button></div></div>
  <div class="breakfast-title" data-title aria-live="polite"></div><div class="breakfast-copy" data-copy></div>
  <div class="breakfast-meter"><span class="breakfast-alert-chip" data-alert-chip data-level="white">白｜未發現</span><div class="breakfast-meter-track"><div class="breakfast-meter-fill" data-meter data-level="white"></div></div></div>
  <div class="breakfast-routes" data-routes hidden></div>
@@ -171,11 +177,13 @@ export function createEarlyBreakfast({scene,getPlayer,teleport,groundHeight,canM
  const action=el('[data-action]'),crouchButton=el('[data-crouch]'),sprintButton=el('[data-sprint]'),pleadButton=el('[data-plead]')
 
  let running=false,phase='seek',alertLevel='white',suspicion=0,detected=false,carrying=false,pickedOnTime=false
- let elapsed=0,animationTime=0,clearFor=0,notice='',noticeFor=0,spokenCallout=false,exitReached=false
+ let elapsed=0,animationTime=0,lostSightFor=0,notice='',noticeFor=0,spokenCallout=false,exitReached=false
+ let lastSeen=null,playerVisible=false,patrolTarget=1,patrolWait=0
  let crouchToggle=false,controlHeld=false,peekLeft=false,peekRight=false,mobileSprint=false
  let lastTitle='',lastCopy=''
  const crouching=()=>running&&(crouchToggle||controlHeld)
  const peeking=()=>running?Number(peekRight)-Number(peekLeft):0
+ const canSee=p=>canSeeSideGatePlayer(instructor.position,p,{crouching:crouching(),groundHeight:surface})
  function status(name,detail){
   if(lastTitle!==name){title.textContent=name;lastTitle=name}
   if(lastCopy!==detail){copy.textContent=detail;lastCopy=detail}
@@ -219,6 +227,18 @@ export function createEarlyBreakfast({scene,getPlayer,teleport,groundHeight,canM
   legs[0].rotation.x=stride;legs[1].rotation.x=-stride
   arms[0].rotation.x=-stride;arms[1].rotation.x=stride
  }
+ function patrol(dt){
+  if(elapsed<PATROL_DELAY)return
+  if(patrolWait>0){patrolWait=Math.max(0,patrolWait-dt);return}
+  const target=patrolTarget?PATROL_END:INSTRUCTOR
+  if(distance(instructor.position,target)<.08){
+   patrolTarget=1-patrolTarget
+   patrolWait=patrolTarget?0.6:1.5
+   arms.forEach(a=>a.rotation.x=0);legs.forEach(a=>a.rotation.x=0)
+   return
+  }
+  moveInstructorToward(target,PATROL_SPEED,dt)
+ }
  function resetObjects(){
   food.position.set(BREAKFAST.x,surface(BREAKFAST.x,BREAKFAST.z),BREAKFAST.z)
   for(const {point,group} of safe){group.position.set(point.x,surface(point.x,point.z),point.z);group.visible=false}
@@ -230,7 +250,8 @@ export function createEarlyBreakfast({scene,getPlayer,teleport,groundHeight,canM
  }
  function start(){
   running=true;phase='seek';suspicion=0;detected=false;carrying=false;pickedOnTime=false
-  elapsed=0;animationTime=0;clearFor=0;notice='';noticeFor=0;spokenCallout=false;exitReached=false
+  elapsed=0;animationTime=0;lostSightFor=0;notice='';noticeFor=0;spokenCallout=false;exitReached=false
+  lastSeen=null;playerVisible=false;patrolTarget=1;patrolWait=0
   crouchToggle=false;controlHeld=false;peekLeft=false;peekRight=false;mobileSprint=false
   lastTitle='';lastCopy='';resetObjects()
   root.visible=true;hud.hidden=false
@@ -254,7 +275,9 @@ export function createEarlyBreakfast({scene,getPlayer,teleport,groundHeight,canM
   phase='carry';carrying=true;pickedOnTime=true
   food.visible=false;safe.forEach(({group})=>group.visible=true)
   const d=distance(instructor.position,p)
-  if(alertLevel!=='red'&&d<(crouching()?8:16)){
+  playerVisible=canSee(p)
+  if(playerVisible)lastSeen={x:p.x,z:p.z}
+  if(alertLevel!=='red'&&playerVisible&&d<(crouching()?8:16)){
    suspicion=Math.max(suspicion,crouching()?.24:.38)
    if(suspicion>=.22&&alertLevel==='white'){
     setAlert('yellow')
@@ -281,6 +304,7 @@ export function createEarlyBreakfast({scene,getPlayer,teleport,groundHeight,canM
   hud.dataset.phase=phase
   hud.dataset.alertLevel=alertLevel
   hud.dataset.detected=String(detected)
+  hud.dataset.visible=String(playerVisible)
   clock.textContent=clockText(Math.min(MORNING_END,MORNING_START+Math.floor(elapsed*CLOCK_RATE)))
   meter.style.width=(alertLevel==='red'?100:Math.round(suspicion*100))+'%'
   const paused=p.topView||p.deck!==0||p.active!==null
@@ -290,7 +314,10 @@ export function createEarlyBreakfast({scene,getPlayer,teleport,groundHeight,canM
   const targetDistance=distance(p,destination)
   const teacherDistance=distance(p,instructor.position)
   const closeRedExit=phase==='carry'&&alertLevel==='red'&&exitReached&&teacherDistance<=ESCAPE_GAP
-  if(phase==='seek')status('側門取早餐','到黑色側門的黃色標記，按 F 或點「拿早餐」。')
+  if(phase==='seek'&&alertLevel==='red')status('被教官發現了','先甩開追逐，再到側門取早餐。')
+  else if(phase==='seek'&&alertLevel==='yellow')status('教官開始注意你','蹲下或繞到遮蔽物後，等警戒下降再靠近早餐。')
+  else if(phase==='seek')status('側門取早餐','到黑色側門的黃色標記，按 F 或點「拿早餐」。')
+  else if(phase==='carry'&&alertLevel==='red'&&!playerVisible)status('教官正在搜尋','你躲過了視線；教官會走向最後看到你的位置。保持距離，沿退路脫身。')
   else if(phase==='carry'&&alertLevel==='red')status('同學，等一下！快跑！','教官已追來。沿紅磚步道或有頂寬坡脫身，按住 Shift 快跑。')
   else if(phase==='carry'&&detected)status('已甩開教官','沿任一條退路離開；這次主線因暴露而失手。')
   else if(phase==='carry'&&alertLevel==='yellow')status('教官開始起疑','繼續移動！走紅磚步道或有頂寬坡，避開紅色警戒。')
@@ -314,6 +341,7 @@ export function createEarlyBreakfast({scene,getPlayer,teleport,groundHeight,canM
   if(paused&&!finished)alertText.textContent='請回到一樓步行模式繼續任務。'
   else if(closeRedExit)alertText.textContent='已到退路，繼續跑！教官距離 '+teacherDistance.toFixed(1)+' 公尺，拉開到 7.5 公尺才能脫身。'
   else if(noticeFor>0)alertText.textContent=notice
+  else if(alertLevel==='red'&&!playerVisible&&!finished)alertText.textContent='教官暫時看不到你；拉開至少 9 公尺並躲過 3 秒，可解除追逐。'
   else if(alertLevel==='red'&&!finished)alertText.textContent='教官距離 '+Math.ceil(teacherDistance)+' 公尺'
   else alertText.textContent=''
  }
@@ -329,33 +357,36 @@ export function createEarlyBreakfast({scene,getPlayer,teleport,groundHeight,canM
    if(phase==='seek'&&MORNING_START+elapsed*CLOCK_RATE>=MORNING_END)setPhase('late')
    if(!isTerminal(phase)){
     const d=distance(p,instructor.position)
+     playerVisible=canSee(p)
+     if(playerVisible)lastSeen={x:p.x,z:p.z}
     if(alertLevel==='red'){
-     if(d<CATCH_DISTANCE)setPhase('caught')
+      if(playerVisible&&d<CATCH_DISTANCE)setPhase('caught')
      else{
-      if(d>18)clearFor+=dt
-      else clearFor=0
-      if(clearFor>=2.5){
-       suspicion=0;clearFor=0;setAlert('white')
-       setNotice('甩開追兵！選一條退路離開。',3)
+       lostSightFor=!playerVisible&&d>=CHASE_CALM_DISTANCE?lostSightFor+dt:0
+       if(lostSightFor>=LOST_SIGHT_SECONDS){
+        suspicion=0;lostSightFor=0;setAlert('white')
+        setNotice('教官失去你的蹤影，追逐解除。選一條退路離開。',3)
       }else{
-       moveInstructorToward(p,5.6,dt)
-       if(distance(p,instructor.position)<CATCH_DISTANCE)setPhase('caught')
+        if(playerVisible||lastSeen)moveInstructorToward(playerVisible?p:lastSeen,5.6,dt)
+        if(distance(p,instructor.position)<CATCH_DISTANCE&&canSee(p)){
+         playerVisible=true;lastSeen={x:p.x,z:p.z};setPhase('caught')
+        }
       }
      }
     }else{
      // The starting fork is 6.6 m from the instructor. Give players time
      // to read the controls before the breakfast handoff draws attention.
      const range=(carrying?16:5)*(crouching()?.55:1)
-     const rate=d<range?(carrying?.38:.24)*(d<4?1.5:1)*(crouching()?.35:1):-.42
+      const rate=playerVisible&&d<range?(carrying?.38:.24)*(d<4?1.5:1)*(crouching()?.35:1):-.42
      suspicion=clamp(suspicion+dt*rate,0,1)
      const next=suspicion>=1?'red':suspicion>=.22?'yellow':'white'
      if(next!==alertLevel){
       setAlert(next)
-      if(next==='yellow')setNotice('「同學，等一下！」快選一條退路；你仍然可以移動。',4)
+       if(next==='yellow')setNotice(phase==='seek'?'「同學，等一下！」先避開教官的視線。':'「同學，等一下！」快選一條退路；你仍然可以移動。',4)
       if(next==='red')setNotice('暴露！教官追來了，按住 Shift 快跑。',4)
      }
-     if(next==='yellow'&&d>2.5)moveInstructorToward(p,1.25,dt)
-     if(next==='white'&&distance(instructor.position,INSTRUCTOR)>.2)moveInstructorToward(INSTRUCTOR,.85,dt)
+      if(next==='yellow'&&d>2.5&&(playerVisible||lastSeen))moveInstructorToward(playerVisible?p:lastSeen,1.25,dt)
+      if(next==='white')patrol(dt)
     }
     if(phase==='carry'){
      const reached=safe.find(({point})=>distance(p,point)<ESCAPE_DISTANCE)
@@ -409,6 +440,6 @@ export function createEarlyBreakfast({scene,getPlayer,teleport,groundHeight,canM
   get peeking(){return peeking()},
   get sprinting(){return running&&mobileSprint&&!crouching()},
   get finished(){return isTerminal(phase)},
-  getState:()=>({phase,alert:alertLevel,suspicion,detected,carrying,pickedOnTime,elapsed,clock:clockText(Math.min(MORNING_END,MORNING_START+Math.floor(elapsed*CLOCK_RATE)))})
+  getState:()=>({phase,alert:alertLevel,suspicion,detected,visible:playerVisible,carrying,pickedOnTime,elapsed,clock:clockText(Math.min(MORNING_END,MORNING_START+Math.floor(elapsed*CLOCK_RATE)))})
  }
 }

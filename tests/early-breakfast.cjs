@@ -6,7 +6,7 @@ const {chromium}=require('playwright-core')
 ;(async()=>{
  const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
  try{
-  const page=await browser.newPage({viewport:{width:1280,height:720}})
+  const page=await browser.newPage({viewport:{width:800,height:600}})
   const errors=[]
   page.on('pageerror',error=>errors.push(error.message))
   // The app's mini-map translates by the live walking position each frame.
@@ -40,7 +40,7 @@ const {chromium}=require('playwright-core')
     await page.waitForFunction(()=>{
      const button=document.querySelector('#breakfast-game [data-action]')
      return button&&!button.disabled
-    },null,{timeout:8000})
+    },null,{timeout:15000})
    }finally{await page.keyboard.up('w')}
    assert.ok(await action.isEnabled(),'breakfast can be collected at the gate')
    await page.keyboard.press('f')
@@ -70,12 +70,12 @@ const {chromium}=require('playwright-core')
   const runEast=async expected=>{
    await page.keyboard.down('w')
    try{
-    await page.waitForFunction(()=>window.breakfastTestPosition?.[1]>=53.25,null,{timeout:5000})
+    await page.waitForFunction(()=>window.breakfastTestPosition?.[1]>=53.25,null,{timeout:15000})
    }finally{await page.keyboard.up('w')}
    await page.keyboard.down('Shift')
    await page.keyboard.down('a')
    try{
-    await page.waitForFunction(phase=>document.querySelector('#breakfast-game')?.dataset.phase===phase,expected,{timeout:6000})
+    await page.waitForFunction(phase=>document.querySelector('#breakfast-game')?.dataset.phase===phase,expected,{timeout:15000})
    }finally{
     await page.keyboard.up('a')
     await page.keyboard.up('Shift')
@@ -86,6 +86,19 @@ const {chromium}=require('playwright-core')
    await page.waitForFunction(()=>document.querySelector('#breakfast-game')?.dataset.phase==='seek')
    assert.ok(await hud.isVisible(),'restart keeps the encounter active')
   }
+  const waitForRed=async()=>{
+   try{
+    await page.waitForFunction(()=>document.querySelector('#breakfast-game')?.dataset.alertLevel==='red',null,{timeout:25000})
+   }catch(error){
+    console.error('Red-alert state',await page.evaluate(()=>{
+     const hud=document.querySelector('#breakfast-game')
+     return {phase:hud?.dataset.phase,alert:hud?.dataset.alertLevel,visible:hud?.dataset.visible,
+      clock:hud?.querySelector('[data-clock]')?.textContent,position:window.breakfastTestPosition,
+      title:hud?.querySelector('[data-title]')?.textContent}
+    }))
+    throw error
+   }
+  }
   await restart()
   await collect()
   await runEast('won')
@@ -95,7 +108,7 @@ const {chromium}=require('playwright-core')
   // outcome from the unseen win even if the player gets clear of the guard.
   await restart()
   await collect()
-  await page.waitForFunction(()=>document.querySelector('#breakfast-game')?.dataset.alertLevel==='red',null,{timeout:7000})
+  await waitForRed()
   assert.equal(await hud.getAttribute('data-detected'),'true')
   await runEast('escaped')
   assert.match(await hud.innerText(),/甩開追兵/)
@@ -103,14 +116,30 @@ const {chromium}=require('playwright-core')
 
   await restart()
   await collect()
-  await page.waitForFunction(()=>document.querySelector('#breakfast-game')?.dataset.alertLevel==='red',null,{timeout:7000})
-  await page.waitForFunction(()=>document.querySelector('#breakfast-game')?.dataset.phase==='caught',null,{timeout:7000})
+  await waitForRed()
+  await page.waitForFunction(()=>document.querySelector('#breakfast-game')?.dataset.phase==='caught',null,{timeout:25000})
   assert.equal(await hud.getAttribute('data-detected'),'true')
   const plead=hud.locator('[data-plead]')
   assert.ok(await plead.isVisible(),'the excuse appears only after capture')
   await plead.click()
   await page.waitForFunction(()=>document.querySelector('#breakfast-game')?.dataset.phase==='pleaded')
   assert.match(await hud.innerText(),/隱藏任務/)
+
+  // With no breakfast in hand, an idle standing player is eventually seen as
+  // the white-state patrol reaches the starting fork. Crouching at the same
+  // spot must stay hidden through that patrol pass. Use the in-game clock,
+  // which tracks simulated time even when software rendering is slow.
+  await restart()
+  await page.waitForFunction(()=>document.querySelector('#breakfast-game')?.dataset.alertLevel==='yellow',null,{timeout:45000})
+  assert.equal(await hud.getAttribute('data-visible'),'true','standing player enters patrol sight')
+  await restart()
+  await page.keyboard.press('c')
+  assert.equal(await hud.locator('[data-crouch]').getAttribute('aria-pressed'),'true')
+  await page.waitForFunction(()=>{
+   const clock=document.querySelector('#breakfast-game [data-clock]')?.textContent
+   return clock&&clock>='07:55:32'
+  },null,{timeout:45000})
+  assert.equal(await hud.getAttribute('data-alert-level'),'white','crouch hides through the patrol pass')
 
   await hud.locator('[data-exit]').click()
   await hud.waitFor({state:'hidden'})
@@ -122,6 +151,6 @@ const {chromium}=require('playwright-core')
   await hud.waitFor({state:'visible'})
   await hud.locator('[data-exit]').click()
   assert.deepEqual(errors,[])
-  console.log('Early breakfast idle stealth, both exits, red escape, capture, excuse and mobile entry passed')
+  console.log('Early breakfast patrol stealth, both exits, red escape, capture, excuse and mobile entry passed')
  }finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1})

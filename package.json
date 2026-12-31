@@ -8,7 +8,7 @@
     "build:pages": "npm run build && node scripts/package-pages.cjs",
     "bench": "node scripts/benchmark.cjs",
     "test:core": "node tests/geometry-audit.mjs && node tests/regions.mjs && node tests/surfaces.mjs && node tests/film-structure.cjs && node tests/north-apron.cjs",
-    "test:game": "node tests/early-breakfast.cjs"
+    "test:game": "node tests/side-gate-sight.cjs && node tests/early-breakfast.cjs"
   },
   "keywords": [],
   "author": "",
