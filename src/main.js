@@ -61,8 +61,8 @@ const {interiors}=buildInteriors({scene,box,roofs,X,Z,views})
 const picker=document.querySelector('select')
 // Preserve the saved numeric view IDs while putting the new route first.
 for(const i of [...views.keys()].slice(tourStart).concat([109,110,111,107,108,100,101,102,103,104,105,106,95,96,97,98,99,85,86,87,88,89,90,91,92,93,94,81,82,83,84,78,79,80,74,75,76,77,72,73,66,67,68,44,52,53,54,55,...views.keys()]).filter((v,i,a)=>a.indexOf(v)===i))picker.add(new Option(views[i][0],i))
-picker.onchange=()=>{
- const [title,a,b,c,d,h,level=0,upper=false]=views[+picker.value]
+function visitView(view){
+ const [,a,b,c,d,h,level=0,upper=false]=view
  deck=level?-level:upper?Math.round((h-1.65)/3.7):0
  active=null
  lookout=upper?0:h||0
@@ -72,6 +72,7 @@ picker.onchange=()=>{
  input.home()
  picker.selectedIndex=0;picker.blur()
 }
+picker.onchange=()=>visitView(views[Number(picker.value)])
 buildFinalize({crown,apronBeds,batches,finish,walls})
 const shutter=bikeShutter(scene)
 applyWestGrade(batches,scene)
@@ -226,4 +227,7 @@ function frame(now){
  if(r.shadowMap.autoUpdate)r.shadowMap.autoUpdate=false
  requestAnimationFrame(frame)
 }
+const initialViewName=new URLSearchParams(location.search).get('view')
+const initialView=views.find(([name])=>name===initialViewName)
+if(initialView)visitView(initialView)
 requestAnimationFrame(frame)
